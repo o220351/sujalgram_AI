@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+numpy
+scipy
+scikit-learn
+opencv-python
+python-multipart
+paho-mqtt

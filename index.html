@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Smart Sujal Gram AI</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #020617; color: #f1f5f9; }
+    header { background: #0f172a; border-bottom: 1px solid #1e293b; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 20px; color: #22d3ee; }
+    .sub { font-size: 12px; color: #94a3b8; }
+    .badge { padding: 5px 14px; border-radius: 999px; font-size: 12px; background: #064e3b; color: #6ee7b7; border: 1px solid #047857; font-family: monospace; }
+    .btn { padding: 8px 16px; border: none; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; color: white; }
+    .btn-amber { background: #d97706; } .btn-rose { background: #e11d48; } .btn-cyan { background: #0891b2; } .btn-emerald { background: #059669; width: 100%; margin-top: 10px; }
+    nav { background: #0f172a; padding: 10px 24px; display: flex; gap: 8px; border-bottom: 1px solid #1e293b; }
+    .tab-btn { background: transparent; color: #cbd5e1; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    .tab-btn.active { background: #0891b2; color: white; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 20px; }
+    .hidden { display: none !important; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; }
+    .card-label { font-size: 12px; color: #94a3b8; }
+    .card-val { font-size: 22px; font-weight: 700; margin-top: 6px; color: #34d399; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th { background: #1e293b; color: #94a3b8; padding: 10px 14px; font-size: 11px; }
+    td { padding: 10px 14px; border-bottom: 1px solid #1e293b; }
+    tr.alert-row { background: rgba(159, 18, 57, 0.35); }
+    pre { background: #020617; color: #6ee7b7; padding: 12px; border-radius: 8px; font-size: 12px; margin-top: 8px; border: 1px solid #1e293b; }
+    input, select { width: 100%; padding: 10px; background: #020617; border: 1px solid #334155; color: white; border-radius: 8px; margin-top: 8px; }
+    .result-box { background: #020617; border: 1px solid #334155; padding: 14px; border-radius: 8px; margin-top: 12px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>💧 Smart Sujal Gram AI</h1>
+      <p class="sub">Gram Panchayat: Shermahammadpuram | Sujal Gaon ID: <span style="color:#34d399;font-family:monospace;">SG-AP-2026-0942</span></p>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button id="crisisToggle" style="display:none" onclick="toggleCrisis()" class="btn btn-amber">⚠️ Simulate Leak & Contamination</button>
+      <span id="serverStatus" class="badge">Connecting...</span>
+    </div>
+  </header>
+  <nav>
+    <button onclick="showTab('tab-fhtc', this)" class="tab-btn active">1. FHTC & Leak Monitor</button>
+    <button onclick="showTab('tab-lab', this)" class="tab-btn">2. Sujal-Scan Lab (FRC & Microplastics)</button>
+    <button onclick="showTab('tab-pwmu', this)" class="tab-btn">3. PWMU Plastic & EPR</button>
+    <button onclick="showTab('tab-villager', this)" class="tab-btn">4. Villager QR Portal</button>
+    <button onclick="showTab('tab-live', this)" class="tab-btn">5. Live ESP32 Nodes</button>
+    <button onclick="showTab('tab-village', this)" class="tab-btn">6. 3D Village (Live)</button>
+    <button onclick="showTab('tab-complaints', this)" class="tab-btn">7. Complaints (JalSetu)</button>
+  </nav>
+  <main>
+    <section id="tab-fhtc" class="tab-panel">
+      <div class="grid-4">
+        <div class="card"><p class="card-label">Monitored Households (FHTC)</p><p id="statTotal" class="card-val" style="color:white;">10</p></div>
+        <div class="card"><p class="card-label">Functional Normal Taps</p><p id="statNormal" class="card-val">10</p></div>
+        <div class="card"><p class="card-label">Acoustic Pipeline Status</p><p id="statAcoustic" class="card-val" style="font-size:14px;color:#22d3ee;">No Leak Detected</p></div>
+        <div class="card"><p class="card-label">JJM / IMIS Portal Status</p><p id="statImis" class="card-val" style="font-size:17px;">COMPLIANT</p></div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;margin-bottom:20px;">
+        <div style="padding:14px 18px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;">
+          <strong>Real-Time Household Tap Telemetry (AI Isolation Forest)</strong>
+          <span class="card-label">Auto-refreshes every 3s</span>
+        </div>
+        <table>
+          <thead><tr><th>FHTC TAP ID</th><th>FLOW (LPM)</th><th>PRESSURE (BAR)</th><th>FRC (PPM)</th><th>TURBIDITY (NTU)</th><th>AI ANOMALY STATUS</th></tr></thead>
+          <tbody id="telemetryBody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <p class="card-label">AUTOMATED IMIS / SUJAL GAON JSON PAYLOAD</p>
+        <pre id="imisJsonBox">Loading...</pre>
+      </div>
+    </section>
+
+    <section id="tab-lab" class="tab-panel hidden grid-2">
+      <div class="card">
+        <h2 style="color:#22d3ee;font-size:17px;">🧪 0.1 ppm Chlorine (FRC) Strip Reader</h2>
+        <input type="file" id="frcFile" accept="image/*" />
+        <button onclick="analyzeFRC()" class="btn btn-emerald">Analyze FRC Strip</button>
+        <div id="frcResult" class="result-box hidden"></div>
+      </div>
+      <div class="card">
+        <h2 style="color:#c084fc;font-size:17px;">🔬 Microplastics Fluorescence Counter</h2>
+        <input type="file" id="mpFile" accept="image/*" />
+        <button onclick="analyzeMicroplastics()" class="btn btn-emerald">Count Microplastics</button>
+        <div id="mpResult" class="result-box hidden"></div>
+      </div>
+    </section>
+
+    <section id="tab-pwmu" class="tab-panel hidden" style="max-width:600px;margin:0 auto;">
+      <div class="card">
+        <h2 style="color:#fbbf24;font-size:17px;">♻️ PWMU Multi-Layer Plastic (MLP) Circular Economy</h2>
+        <input type="number" id="mlpKg" value="150" />
+        <button onclick="calculateMLP()" class="btn btn-amber" style="width:100%;margin-top:10px;">Calculate Impact</button>
+        <div id="mlpResult" class="result-box hidden"></div>
+      </div>
+    </section>
+
+    <section id="tab-villager" class="tab-panel hidden" style="max-width:460px;margin:0 auto;">
+      <div class="card">
+        <span class="badge">QR Tap Scan: AP-Srikakulam-GP04-HH03</span>
+        <h2 style="font-size:17px;margin-top:12px;">గ్రామస్తుల నీటి ఫిర్యాదు / Villager Tap Feedback</h2>
+        <select id="villagerIssue">
+          <option value="No Water Supply">నీరు రావడం లేదు (No Water Supply)</option>
+          <option value="Dirty / Muddy Water">మురికి నీరు వస్తోంది (Dirty / Muddy Water)</option>
+          <option value="Pipe Leakage Near House">పైపు లీకేజీ ఉంది (Pipe Leakage)</option>
+        </select>
+        <button onclick="submitVillagerFeedback()" class="btn btn-cyan" style="width:100%;margin-top:12px;">Submit Alert to Gram Panchayat</button>
+        <div id="villagerMsg" class="result-box hidden" style="color:#6ee7b7;"></div>
+      </div>
+    </section>
+
+    <section id="tab-live" class="tab-panel hidden">
+      <div class="card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;">
+        <div><strong>Live hardware nodes (ESP32 over MQTT)</strong>
+          <p class="card-label" id="mqttInfo">Waiting for data...</p></div>
+        <span class="card-label">Refreshes every 2s</span>
+      </div>
+      <div class="grid-2" style="margin-bottom:20px;">
+        <div class="card">
+          <p class="card-label">NODE 1: HOUSEHOLD TAP (FHTC)</p>
+          <p id="hhStatus" class="card-val" style="font-size:16px;">No data yet</p>
+          <div id="hhBody" class="result-box">Start the household Wokwi project.</div>
+        </div>
+        <div class="card">
+          <p class="card-label">NODE 2: PIPELINE LEAK MONITOR</p>
+          <p id="pipeStatus" class="card-val" style="font-size:16px;">No data yet</p>
+          <div id="pipeBody" class="result-box">Start the pipeline Wokwi project.</div>
+        </div>
+      </div>
+      <div class="card">
+        <p class="card-label">NODE 3: PWMU / MRF PLASTIC (MLP) WASTE</p>
+        <p id="mlpStatus" class="card-val" style="font-size:16px;">No data yet</p>
+        <div id="mlpLiveBody" class="result-box">Start the MLP Wokwi project.</div>
+      </div>
+    </section>
+
+    <section id="tab-village" class="tab-panel hidden">
+      <iframe src="/village" style="width:100%;height:78vh;border:1px solid #1e293b;border-radius:12px;background:#020617;"></iframe>
+      <p class="card-label" style="margin-top:8px;">Opens full screen at <a href="/village" target="_blank" style="color:#22d3ee;">127.0.0.1:8000/village</a> (best for presenting).</p>
+    </section>
+
+    <section id="tab-complaints" class="tab-panel hidden">
+      <div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+        <div><p class="card-label">UNRESOLVED PROBLEMS</p><p id="unresCount" class="card-val" style="color:#fb7185;">0</p></div>
+        <div style="text-align:right;font-size:13px;">Villager page: <a href="/help" target="_blank" style="color:#22d3ee;">/help</a><br>
+        <span class="card-label">A problem closes only when the villager confirms it is fixed.</span></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+        <table style="width:100%;font-size:13px;border-collapse:collapse;text-align:left;">
+          <thead><tr style="color:#94a3b8;"><th>ID</th><th>Age</th><th>Problem</th><th>Where</th><th>From</th><th>Status</th><th>Plumber / work</th><th></th></tr></thead>
+          <tbody id="tkBody"><tr><td colspan="8">No complaints yet.</td></tr></tbody>
+        </table>
+      </div>
+      <div class="card"><p class="card-label">PLUMBERS AND VOLUNTEERS</p><div id="plList" style="font-size:13px;margin-top:6px;">None registered.</div></div>
+    </section>
+  </main>
+
+  <script>
+    let crisisMode = false;
+    function showTab(tabId, btnEl) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btnEl.classList.add('active');
+    }
+    function toggleCrisis() {
+      crisisMode = !crisisMode;
+      const btn = document.getElementById('crisisToggle');
+      btn.textContent = crisisMode ? "✅ Restore Normal Supply" : "⚠️ Simulate Leak & Contamination";
+      btn.className = crisisMode ? "btn btn-rose" : "btn btn-amber";
+      fetchLiveData();
+    }
+    async function fetchLiveData() {
+      const fhtcRes = await fetch('/api/fhtc/live-stream?simulate_crisis=' + crisisMode);
+      const data = await fhtcRes.json();
+      document.getElementById('serverStatus').textContent = "IMIS Sync: LIVE";
+      document.getElementById('statTotal').textContent = data.imis_sync.total_fhtc_monitored;
+      document.getElementById('statNormal').textContent = data.imis_sync.functional_taps;
+      document.getElementById('statImis').textContent = data.imis_sync.water_quality_compliance;
+      document.getElementById('statImis').style.color = crisisMode ? "#fb7185" : "#34d399";
+      document.getElementById('telemetryBody').innerHTML = data.telemetry.map(row => {
+        const isAlert = String(row.status).indexOf("CRITICAL") === 0;
+        return '<tr class="' + (isAlert ? 'alert-row' : '') + '"><td style="font-family:monospace;">' + row.fhtc_id + '</td><td>' + row.flow_lpm + '</td><td>' + row.pressure_bar + '</td><td>' + row.frc_ppm + '</td><td>' + row.turbidity_ntu + '</td><td style="font-weight:600;color:' + (isAlert ? '#fb7185' : (row.status === 'NORMAL' ? '#34d399' : '#94a3b8')) + ';">' + row.status + '</td></tr>';
+      }).join('');
+      document.getElementById('imisJsonBox').textContent = JSON.stringify(data.imis_sync, null, 2);
+
+      const acousticRes = await fetch('/api/acoustic/detect-leak?inject_leak_frequency=' + crisisMode);
+      const acoustic = await acousticRes.json();
+      document.getElementById('statAcoustic').textContent = acoustic.leak_detected ? '🚨 LEAK @ ' + acoustic.estimated_leak_location : 'No Leak Detected';
+      document.getElementById('statAcoustic').style.color = acoustic.leak_detected ? '#fb7185' : '#22d3ee';
+    }
+    async function analyzeFRC() {
+      const f = document.getElementById('frcFile').files[0];
+      if (!f) return alert("Select a strip image first!");
+      const fd = new FormData(); fd.append("file", f);
+      const res = await fetch('/api/vision/analyze-frc-strip', { method: "POST", body: fd });
+      const d = await res.json();
+      const box = document.getElementById('frcResult'); box.classList.remove('hidden');
+box.innerHTML = '<p style="color:#22d3ee;font-weight:700;">Detected FRC: ' + d.detected_frc_ppm + ' ppm</p><p>Sensitivity: ' + d.sensitivity_threshold + '</p><p><b>' + d.health_advisory + '</b></p>';
+    }
+    async function analyzeMicroplastics() {
+      const f = document.getElementById('mpFile').files[0];
+      if (!f) return alert("Select a filter image first!");
+      const fd = new FormData(); fd.append("file", f);
+      const res = await fetch('/api/vision/count-microplastics', { method: "POST", body: fd });
+      const d = await res.json();
+      const box = document.getElementById('mpResult'); box.classList.remove('hidden');
+      box.innerHTML = '<p style="color:#c084fc;font-weight:700;">Particles Detected: ' + d.microplastic_particles_detected + '</p><p>Est. Concentration: <b>' + d.estimated_concentration_per_liter + ' particles/L</b></p><p>Risk Level: <b>' + d.contamination_risk + '</b></p>';
+    }
+    async function calculateMLP() {
+      const kg = document.getElementById('mlpKg').value;
+      const fd = new FormData(); fd.append("mlp_weight_kg", kg);
+      const res = await fetch('/api/pwmu/log-mlp-waste', { method: "POST", body: fd });
+      const d = await res.json();
+      const box = document.getElementById('mlpResult'); box.classList.remove('hidden');
+      box.innerHTML = '<p>🧱 Paver Blocks Produced: <b style="color:#fbbf24;">' + d.paver_blocks_output + ' blocks</b></p><p>💰 EPR Credit Revenue: <b style="color:#34d399;">₹' + d.estimated_epr_revenue_inr + '</b></p><p style="color:#67e8f9;">' + d.circular_impact + '</p>';
+    }
+    function submitVillagerFeedback() {
+      const issue = document.getElementById('villagerIssue').value;
+      const msg = document.getElementById('villagerMsg'); msg.classList.remove('hidden');
+      msg.textContent = '✅ Alert "' + issue + '" sent to Gram Panchayat Engineer & synced with Sujal Gaon ID!';
+    }
+
+    function nodeBadge(n) {
+      if (!n.online) return '<span style="color:#94a3b8;">⚫ OFFLINE / no data</span>';
+      return '<span style="color:#34d399;">🟢 ONLINE (' + n.age_s + 's ago)</span>';
+    }
+    function aiLine(d) {
+      if (d.ai_anomaly === undefined) return '';
+      return '<p style="margin-top:6px;">🤖 AI check: <b style="color:' + (d.ai_anomaly ? '#fb7185' : '#34d399') + ';">' +
+        (d.ai_anomaly ? 'ANOMALY' : 'normal') + '</b> (score ' + d.ai_score + ')</p>';
+    }
+    async function fetchLiveNodes() {
+      try {
+        const res = await fetch('/api/nodes/live');
+        const r = await res.json();
+        document.getElementById('mqttInfo').textContent = 'Broker: ' + r.mqtt.broker + ' | Topic: ' + r.mqtt.topic +
+          ' | ' + (r.mqtt.connected ? 'connected' : (r.mqtt.error || 'connecting...')) +
+          ' | messages received: ' + r.mqtt.count + (r.mqtt.last_topic ? ' | last: ' + r.mqtt.last_topic + ' (' + r.mqtt.last_age_s + 's ago)' : '');
+
+        const hh = r.nodes.household, hd = hh.data;
+        document.getElementById('hhStatus').innerHTML = nodeBadge(hh);
+        if (hd) {
+          const flags = [hd.no_supply && 'No supply', hd.leak && 'Leak', hd.low_chlorine && 'Low chlorine', hd.contaminant_flag && 'Send for lab test (PFAS/microplastic?)'].filter(Boolean);
+          document.getElementById('hhBody').innerHTML =
+            '<p><b>' + hd.fhtc_id + '</b> | Sujal ID ' + hd.sujal_id + '</p>' +
+            '<p>Flow in/out: ' + hd.flow_in + ' / ' + hd.flow_out + ' L/min</p>' +
+            '<p>Chlorine: ' + hd.frc_ppm + ' ppm | TDS: ' + hd.tds + ' ppm | Turbidity: ' + hd.turbidity + ' NTU</p>' +
+            '<p style="color:' + (flags.length ? '#fb7185' : '#34d399') + ';font-weight:600;">' + (flags.length ? '⚠️ ' + flags.join(', ') : '✅ Water OK') + '</p>' + aiLine(hd);
+        }
+
+        const pp = r.nodes.pipeline, pd = pp.data;
+        document.getElementById('pipeStatus').innerHTML = nodeBadge(pp);
+        if (pd) {
+          const bad = pd.leak || pd.burst || pd.risk_rising || pd.no_supply;
+          document.getElementById('pipeBody').innerHTML =
+            '<p><b>' + pd.pipe_id + '</b></p>' +
+            '<p>Flow in/out: ' + pd.flow_in + ' / ' + pd.flow_out + ' L/min | Loss: ' + pd.loss_pct + '% (' + pd.lost_l_per_day + ' L/day)</p>' +
+            '<p>Pressure: ' + pd.pressure_bar + ' bar | Vibration: ' + pd.vibration + '</p>' +
+            '<p style="color:' + (bad ? '#fb7185' : '#34d399') + ';font-weight:600;">' + (bad ? '⚠️ ' : '✅ ') + pd.status + '</p>' +
+            (pd.predicted_leak_in_s !== null && pd.predicted_leak_in_s !== undefined ? '<p style="color:#fbbf24;">🔮 Predicted: leak limit reached in about ' + pd.predicted_leak_in_s + ' s</p>' : '') + aiLine(pd);
+        }
+
+        const mm = r.nodes.mlp, md = mm.data;
+        document.getElementById('mlpStatus').innerHTML = nodeBadge(mm);
+        if (md) {
+          const c = md.kg_by_category || {};
+          document.getElementById('mlpLiveBody').innerHTML =
+            '<p><b>' + md.facility_id + '</b> | Last event: ' + md.event + '</p>' +
+            '<p>Chips packets: ' + c.chips_packets + ' kg | Sachets/pouches: ' + c.sachets_pouches + ' kg | Wrappers/laminates: ' + c.wrappers_laminates + ' kg | Other: ' + c.other_mlp + ' kg</p>' +
+            '<p>Total: <b>' + md.total_kg + ' kg</b> | Batches logged: ' + md.batches_logged + '</p>' +
+            '<p style="color:' + (md.bale_ready ? '#fbbf24' : '#34d399') + ';font-weight:600;">' + (md.bale_ready ? '📦 BALE READY for dispatch' : 'Collecting...') + '</p>';
+        }
+      } catch (e) {
+        document.getElementById('mqttInfo').textContent = 'Cannot reach dashboard server';
+      }
+    }
+    fetchLiveData();
+    setInterval(fetchLiveData, 3000);
+
+    const escT = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    function stBadge(s) {
+      const m = {open:['#fb7185','OPEN (not resolved)'], assigned:['#fbbf24','ASSIGNED (not resolved)'], work_done:['#60a5fa','WORK DONE, waiting for villager'], resolved:['#34d399','RESOLVED']};
+      const x = m[s] || ['#94a3b8', s];
+      return '<span style="color:' + x[0] + ';font-weight:600;">' + x[1] + '</span>';
+    }
+    async function approvePlumber(id) { await fetch('/api/plumbers/' + id + '/approve', {method:'POST'}); fetchTickets(); }
+    async function officialResolve(id) { await fetch('/api/tickets/' + id + '/official-resolve', {method:'POST'}); fetchTickets(); }
+    async function fetchTickets() {
+      try {
+        const d = await (await fetch('/api/tickets')).json();
+        const p = await (await fetch('/api/plumbers')).json();
+        document.getElementById('unresCount').textContent = d.unresolved;
+        document.getElementById('tkBody').innerHTML = d.tickets.length ? d.tickets.map(t => {
+          const late = t.status !== 'resolved' && t.age_h > 24 ? ' style="color:#fb7185;"' : '';
+          const work = (t.plumber_name ? '<b>' + escT(t.plumber_name) + '</b><br>' : '') + escT(t.work_note || '') + (t.has_photo ? ' <a href="/api/tickets/' + t.id + '/photo" target="_blank" style="color:#22d3ee;">photo</a>' : '') + (t.reopened ? '<br><span style="color:#fbbf24;">Reopened x' + t.reopened + '</span>' : '');
+          const btn = (t.source === 'sensor' && t.status !== 'resolved') ? '<small style="color:#94a3b8;">closes by itself when readings stay normal</small>' : '';
+          return '<tr style="border-top:1px solid #1e293b;"><td>#' + t.id + '</td><td' + late + '>' + t.age_h + ' h</td><td>' + escT(t.category) + '<br><small>' + escT(t.description) + '</small></td><td>' + escT(t.village) + ' ' + escT(t.house_id) + '</td><td>' + (t.source === 'sensor' ? '🤖 Sensor' : '👤 Villager') + '</td><td>' + stBadge(t.status) + (t.status !== 'resolved' && t.escalation && t.escalation !== 'Gram Panchayat' ? '<br><small style="color:#fb7185;">⬆ Escalated to ' + t.escalation + '</small>' : '') + '</td><td>' + work + '</td><td>' + btn + '</td></tr>';
+        }).join('') : '<tr><td colspan="8">No complaints yet.</td></tr>';
+        document.getElementById('plList').innerHTML = p.plumbers.length ? p.plumbers.map(x =>
+          '<div style="padding:4px 0;">' + escT(x.name) + ' · ' + escT(x.phone) + ' · ' + escT(x.village) + ' ' +
+          (x.approved ? '<span style="color:#34d399;">approved</span>' : '<button onclick="approvePlumber(' + x.id + ')">Approve</button>') + '</div>').join('') : 'None registered.';
+      } catch (e) {}
+    }
+    fetchLiveNodes();
+    setInterval(fetchLiveNodes, 2000);
+    fetchTickets();
+    setInterval(fetchTickets, 4000);
+  </script>
+</body>
+</html>

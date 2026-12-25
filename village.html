@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Sujal Gram - Live 3D Village</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:'Segoe UI',sans-serif}
+body{background:#020617;color:#f1f5f9;overflow:hidden}
+#c{position:fixed;inset:0}
+.panel{position:fixed;background:rgba(15,23,42,.88);border:1px solid #1e293b;border-radius:12px;padding:12px;font-size:13px}
+#steps{left:12px;top:12px;width:250px}
+#info{right:12px;top:12px;width:300px}
+#steps button{display:block;width:100%;text-align:left;margin-top:6px;padding:8px;border:none;border-radius:8px;background:#1e293b;color:#e2e8f0;cursor:pointer}
+#steps button.on{background:#0891b2;color:#fff}
+#story{margin-top:10px;color:#67e8f9;line-height:1.4}
+h3{color:#22d3ee;font-size:15px}
+.ok{color:#34d399}.warn{color:#fbbf24}.bad{color:#fb7185}.off{color:#94a3b8}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="steps" class="panel"><h3>💧 How Jal-Rakshak works</h3>
+<button onclick="go(0)">1. Overview: whole village</button>
+<button onclick="go(1)">2. Water source and tank</button>
+<button onclick="go(2)">3. Pipeline leak monitor</button>
+<button onclick="go(3)">4. Household tap (FHTC)</button>
+<button onclick="go(4)">5. PWMU plastic (MLP) waste</button>
+<button onclick="go(5)">6. Gram Panchayat dashboard</button>
+<p id="story">Drag to rotate, scroll to zoom.</p></div>
+<div id="info" class="panel"><h3>Live data</h3><div id="live">Connecting...</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+<script>
+// ===== EDIT THESE if you load your own Tinkercad model (x, y, z) =====
+const MARKERS = {
+  tank:      [-12, 6.5, 0],
+  pipeline:  [3, 2.2, 0],
+  household: [-4, 4.5, -5],
+  mlp:       [16, 5, -4],
+  dashboard: [0, 4.5, 9],
+};
+const PIPE = {x0: -10, x1: 14, y: 1.2, z: 0, leakX: 3};
+// ====================================================================
+
+const STEPS = [
+ {cam:[0,22,30],t:[0,0,0],txt:'Water flows from the tank through the pipeline to the houses. ESP32 nodes watch each part and report to the dashboard.'},
+ {cam:[-20,10,12],t:[-12,3,0],txt:'Source and tank: supply starts here. Zero flow at the tap means "no supply".'},
+ {cam:[3,8,14],t:[3,1,0],txt:'Pipeline node compares flow in and out, pressure and vibration. A growing loss triggers "Leak risk rising" before the leak limit.'},
+ {cam:[-4,9,6],t:[-4,2,-5],txt:'Household node (FHTC): chlorine, TDS, turbidity. High TDS plus turbidity means "send for lab test" (PFAS/microplastic suspicion).'},
+ {cam:[16,10,6],t:[16,2,-4],txt:'PWMU: MLP waste is weighed and logged by category. At 50 kg the bale is ready for dispatch.'},
+ {cam:[0,10,19],t:[0,2,9],txt:'All nodes send data over MQTT to the Gram Panchayat dashboard, where AI flags anomalies and data syncs with the Sujal Gaon / IMIS ID.'},
+];
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1220);
+const cam = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, .1, 300); cam.position.set(...STEPS[0].cam);
+const rend = new THREE.WebGLRenderer({canvas:document.getElementById('c'), antialias:true});
+rend.setSize(innerWidth, innerHeight); rend.setPixelRatio(devicePixelRatio);
+const ctl = new THREE.OrbitControls(cam, rend.domElement); ctl.target.set(0,0,0);
+scene.add(new THREE.AmbientLight(0xffffff,.7));
+const sun = new THREE.DirectionalLight(0xffffff,.8); sun.position.set(10,25,15); scene.add(sun);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();rend.setSize(innerWidth,innerHeight)});
+
+const mat = c => new THREE.MeshLambertMaterial({color:c});
+function box(w,h,d,c,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);scene.add(m);return m}
+function label(text,pos){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=96;const g=cv.getContext('2d');
+  g.fillStyle='rgba(15,23,42,.85)';g.fillRect(0,0,512,96);g.fillStyle='#e2e8f0';g.font='bold 38px Segoe UI';g.textAlign='center';g.fillText(text,256,62);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv)}));s.scale.set(6,1.1,1);s.position.set(pos[0],pos[1]+1.6,pos[2]);scene.add(s)}
+
+// ---- built-in village (used when no village.glb/obj is found) ----
+let customLoaded = false;
+function buildDefault(){
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(70,45),mat(0x14532d));ground.rotation.x=-Math.PI/2;scene.add(ground);
+  const tank=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,3,24),mat(0x38bdf8));tank.position.set(-12,4.5,0);scene.add(tank);
+  [[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]].forEach(p=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,3.2,8),mat(0x94a3b8));l.position.set(-12+p[0],1.6,p[1]);scene.add(l)});
+  const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,PIPE.x1-PIPE.x0,16),mat(0x64748b));pipe.rotation.z=Math.PI/2;pipe.position.set((PIPE.x0+PIPE.x1)/2,PIPE.y,PIPE.z);scene.add(pipe);
+  const hh=(x,z,c)=>{box(4,3,4,c,x,1.5,z);const r=new THREE.Mesh(new THREE.ConeGeometry(3.2,1.8,4),mat(0x7f1d1d));r.position.set(x,3.9,z);r.rotation.y=Math.PI/4;scene.add(r);
+    const br=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,3.8,8),mat(0x64748b));br.position.set(x,PIPE.y+1.5,PIPE.z-1.9);scene.add(br)};
+  hh(-4,-5,0xfde68a);hh(2,-5,0xd1d5db);hh(8,-5,0xd1d5db);
+  box(6,3.5,5,0x7c3aed,16,1.75,-4);box(1,3,1,0x475569,18,4.5,-4);
+  box(6,3,4,0x0e7490,0,1.5,9);
+}
+function loadCustom(){
+  fetch('/api/village-model').then(r=>r.json()).then(i=>{
+    if(!i.file){buildDefault();return}
+    const url='/assets/'+i.file, ext=i.file.split('.').pop().toLowerCase();
+    const add=o=>{scene.add(o);customLoaded=true};
+    if(ext==='obj') new THREE.OBJLoader().load(url,add,undefined,buildDefault);
+    else new THREE.GLTFLoader().load(url,g=>add(g.scene),undefined,buildDefault);
+  }).catch(buildDefault);
+}
+loadCustom();
+
+// ---- status markers + labels ----
+const mk={};
+function marker(k,name){const m=new THREE.Mesh(new THREE.SphereGeometry(.7,20,20),new THREE.MeshBasicMaterial({color:0x64748b}));
+  m.position.set(...MARKERS[k]);scene.add(m);mk[k]=m;label(name,MARKERS[k])}
+marker('tank','Tank / Source');marker('pipeline','Pipeline node');marker('household','Household FHTC');marker('mlp','PWMU (MLP waste)');marker('dashboard','GP Dashboard');
+const COL={ok:0x22c55e,warn:0xf59e0b,bad:0xef4444,off:0x64748b};
+
+// ---- water particles + leak puddle ----
+const drops=[];for(let i=0;i<26;i++){const d=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),new THREE.MeshBasicMaterial({color:0x7dd3fc}));d.userData.t=i/26;scene.add(d);drops.push(d)}
+const puddle=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0xef4444,transparent:true,opacity:.7}));
+puddle.rotation.x=-Math.PI/2;puddle.position.set(PIPE.leakX,.05,PIPE.z+1.2);puddle.visible=false;scene.add(puddle);
+let speed=0,leakLevel=0;
+
+// ---- live data ----
+const f=(v,u)=>v===undefined||v===null?'-':v+(u||'');
+async function poll(){
+  try{
+    const r=await (await fetch('/api/nodes/live')).json(),n=r.nodes;let h='';
+    const any=Object.values(n).some(x=>x.online);
+    // household
+    let s='off',d=n.household.data;
+    if(n.household.online&&d){s=(d.leak||d.no_supply||d.low_chlorine||d.contaminant_flag)?'bad':(d.ai_anomaly?'warn':'ok');
+      h+=`<p><b>Household</b> <span class="${s}">●</span><br>Flow ${f(d.flow_in)}/${f(d.flow_out)} L/min, Cl ${f(d.frc_ppm)} ppm<br>TDS ${f(d.tds)}, Turb ${f(d.turbidity)} NTU<br>${d.contaminant_flag?'<span class=bad>Send for lab test</span>':d.low_chlorine?'<span class=bad>Low chlorine</span>':'Water OK'}</p>`;
+      speed=Math.max(d.flow_in||0,0)/10}else h+='<p><b>Household</b> <span class="off">● offline</span></p>';
+    mk.household.material.color.setHex(COL[s]);
+    // pipeline
+    s='off';d=n.pipeline.data;
+    if(n.pipeline.online&&d){s=(d.leak||d.burst||d.no_supply)?'bad':((d.risk_rising||d.ai_anomaly)?'warn':'ok');
+      h+=`<p><b>Pipeline</b> <span class="${s}">●</span><br>Loss ${f(d.loss_pct,'%')} (${f(d.lost_l_per_day)} L/day)<br>P ${f(d.pressure_bar)} bar, Vib ${f(d.vibration)}<br>${d.status}${d.predicted_leak_in_s!=null?'<br><span class=warn>Leak in ~'+d.predicted_leak_in_s+' s</span>':''}</p>`;
+      leakLevel=(d.leak||d.burst)?Math.min(1+d.loss_pct/20,3.5):0;if(d.no_supply)speed=0}else{h+='<p><b>Pipeline</b> <span class="off">● offline</span></p>';leakLevel=0}
+    mk.pipeline.material.color.setHex(COL[s]);
+    mk.tank.material.color.setHex(n.household.online||n.pipeline.online?COL[(speed>0.05)?'ok':'bad']:COL.off);
+    // mlp
+    s='off';d=n.mlp.data;
+    if(n.mlp.online&&d){s=d.bale_ready?'warn':'ok';
+      h+=`<p><b>PWMU</b> <span class="${s}">●</span><br>Total ${f(d.total_kg,' kg')}, batches ${f(d.batches_logged)}<br>${d.bale_ready?'<span class=warn>BALE READY</span>':'Collecting...'}</p>`}else h+='<p><b>PWMU</b> <span class="off">● offline</span></p>';
+    mk.mlp.material.color.setHex(COL[s]);
+    mk.dashboard.material.color.setHex(any?COL.ok:COL.off);
+    document.getElementById('live').innerHTML=h+`<p class="off" style="margin-top:6px">MQTT: ${r.mqtt.connected?'connected':(r.mqtt.error||'connecting')}</p>`;
+  }catch(e){document.getElementById('live').textContent='Dashboard server not reachable'}
+}
+poll();setInterval(poll,2000);
+
+// ---- guided story ----
+let tgt=null;
+function go(i){const s=STEPS[i];tgt={p:new THREE.Vector3(...s.cam),t:new THREE.Vector3(...s.t)};
+  document.getElementById('story').textContent=s.txt;
+  document.querySelectorAll('#steps button').forEach((b,k)=>b.classList.toggle('on',k===i))}
+
+// ---- animate ----
+let tick=0;
+(function loop(){requestAnimationFrame(loop);tick+=.03;
+  drops.forEach(d=>{d.userData.t=(d.userData.t+.002+speed*.006)%1;const x=PIPE.x0+(PIPE.x1-PIPE.x0)*d.userData.t;
+    d.position.set(x,PIPE.y,PIPE.z);d.visible=speed>0.05&&!(leakLevel>0&&x>PIPE.leakX+6)});
+  puddle.visible=leakLevel>0;puddle.scale.setScalar(leakLevel*(1+.1*Math.sin(tick*4)));
+  Object.values(mk).forEach((m,i)=>m.scale.setScalar(1+.08*Math.sin(tick*2+i)));
+  if(tgt){cam.position.lerp(tgt.p,.05);ctl.target.lerp(tgt.t,.05);if(cam.position.distanceTo(tgt.p)<.1)tgt=null}
+  ctl.update();rend.render(scene,cam)})();
+go(0);
+</script></body></html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JalSetu</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:'Segoe UI',sans-serif}body{background:#020617;color:#e2e8f0;max-width:520px;margin:auto;padding:12px}
+h1{color:#22d3ee;font-size:24px}h1 small{font-size:15px;color:#67e8f9}header p{color:#94a3b8;font-size:13px;margin:4px 0 10px}
+nav{display:flex;gap:6px;margin-bottom:12px}nav button{flex:1;padding:8px 4px;border:none;border-radius:10px;background:#1e293b;color:#cbd5e1;font-size:14px}nav button.on{background:#0891b2;color:#fff}nav small{font-size:11px}
+.card{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px}
+input,select,textarea{width:100%;padding:10px;margin:5px 0;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:15px}
+.go{width:100%;padding:12px;border:none;border-radius:10px;background:#22d3ee;color:#042f3a;font-weight:700;font-size:16px;margin-top:6px}
+.no{width:100%;padding:12px;border:none;border-radius:10px;background:#fb7185;color:#fff;font-weight:700;margin-top:6px}
+.ok{color:#34d399}.warn{color:#fbbf24}.bad{color:#fb7185}.steps div{padding:4px 0;color:#64748b}.steps .on{color:#34d399}
+img{max-width:100%;border-radius:8px;margin-top:6px}
+</style></head><body>
+<header><h1>💧 JalSetu <small>జలసేతు</small></h1><p>Report a water problem. Help is one tap away.</p></header>
+<nav><button id="b0" onclick="tab(0)">Report<br><small>సమస్యను తెలియజేయండి</small></button><button id="b1" onclick="tab(1)">Track<br><small>ట్రాక్ చేయండి</small></button><button id="b2" onclick="tab(2)">Plumber<br><small>ప్లంబర్</small></button></nav>
+
+<section id="t0"><div class="card">
+<input id="vil" placeholder="Village / గ్రామం" value="Sujal Gram">
+<input id="house" placeholder="Tap / House ID (optional)">
+<select id="cat"><option value="">What is the problem? / సమస్య ఏమిటి?</option><option>No water</option><option>Bad smell or colour</option><option>Pipe leak</option><option>Low pressure</option><option>Plastic waste not collected</option></select>
+<textarea id="desc" rows="3" placeholder="Tell us more / వివరాలు"></textarea>
+<input id="ph" type="tel" placeholder="Phone number (optional)">
+<button class="go" onclick="report()">Send problem</button></div><div id="rep"></div></section>
+
+<section id="t1" hidden><div class="card">
+<input id="tid" type="number" placeholder="Ticket ID"><input id="tpin" maxlength="4" placeholder="4-digit PIN">
+<button class="go" onclick="track()">Check status</button></div><div id="trk"></div></section>
+
+<section id="t2" hidden>
+<div class="card" id="plLogin"><b>Plumber / volunteer login</b>
+<input id="lph" type="tel" placeholder="Registered phone"><button class="go" onclick="plLogin()">Login</button>
+<hr style="margin:12px 0;border-color:#1e293b"><b>New? Register</b><small class="warn"> (Panchayat approves you first)</small>
+<input id="rn" placeholder="Name"><input id="rp" type="tel" placeholder="Phone"><input id="rv" placeholder="Village">
+<button class="go" onclick="plReg()">Register</button><div id="plMsg"></div></div>
+<div id="plWork" hidden></div></section>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json());
+function tab(i){[0,1,2].forEach(k=>{$('t'+k).hidden=k!==i;$('b'+k).className=k===i?'on':''})}
+tab(0);$('house').value=new URLSearchParams(location.search).get('house')||'';
+
+async function report(){
+  if(!$('cat').value){alert('Choose the problem type');return}
+  const r=await post('/api/tickets',{village:$('vil').value,house_id:$('house').value,category:$('cat').value,description:$('desc').value,phone:$('ph').value});
+  if(r.error){alert(r.error);return}
+  localStorage.setItem('jsTicket',JSON.stringify({id:r.id,pin:r.pin}));
+  $('rep').innerHTML='<div class="card"><b class="ok">✔ Problem reported</b><p style="margin-top:6px">Ticket ID: <b>'+r.id+'</b><br>PIN: <b>'+r.pin+'</b></p><p class="warn" style="margin-top:6px">Save these. Your problem stays OPEN until YOU confirm it is fixed.</p></div>';
+}
+(function(){const s=JSON.parse(localStorage.getItem('jsTicket')||'null');if(s){$('tid').value=s.id;$('tpin').value=s.pin}})();
+
+const STEP={open:1,assigned:2,work_done:3,resolved:4};
+async function track(){
+  const t=await fetch('/api/tickets/'+$('tid').value+'?pin='+encodeURIComponent($('tpin').value)).then(r=>r.json());
+  if(t.error){$('trk').innerHTML='<div class="card bad">'+t.error+'</div>';return}
+  const n=STEP[t.status]||1,L=['Reported','Plumber assigned','Work done: please confirm','Resolved'];
+  let h='<div class="card"><b>#'+t.id+'</b> · '+esc(t.category)+'<br><small>'+esc(t.description)+'</small><div class="steps" style="margin-top:8px">'+L.map((x,i)=>'<div class="'+(i<n?'on':'')+'">'+(i<n?'✔ ':'○ ')+x+'</div>').join('')+'</div>';
+  if(t.plumber_name)h+='<p style="margin-top:6px">Plumber: <b>'+esc(t.plumber_name)+'</b></p>';
+  if(t.work_note)h+='<p>Work done: '+esc(t.work_note)+'</p>';
+  if(t.work_photo)h+='<img src="'+t.work_photo+'">';
+  if(t.reopened)h+='<p class="warn">You reported "not fixed" '+t.reopened+' time(s). The plumber will return.</p>';
+  if(t.status==='work_done')h+='<p class="warn" style="margin-top:8px">This stays OPEN until you confirm.</p><button class="go" onclick="confirmFix(true)">✅ Yes, it is fixed</button><button class="no" onclick="confirmFix(false)">❌ Not fixed</button>';
+  if(t.status==='resolved')h+='<p class="ok" style="margin-top:8px">✔ Closed. Thank you!</p>';
+  $('trk').innerHTML=h+'</div>';
+}
+async function confirmFix(fixed){
+  const c=fixed?'':(prompt('What is still wrong?')||'');
+  const r=await post('/api/tickets/'+$('tid').value+'/confirm',{pin:$('tpin').value,fixed:fixed,comment:c});
+  if(r.error)alert(r.error);track();
+}
+
+let me=JSON.parse(localStorage.getItem('jsPlumber')||'null');
+async function plReg(){const r=await post('/api/plumbers',{name:$('rn').value,phone:$('rp').value,village:$('rv').value});$('plMsg').innerHTML='<p class="'+(r.error?'bad':'ok')+'">'+(r.error||r.message)+'</p>'}
+async function plLogin(){const r=await post('/api/plumbers/login',{phone:$('lph').value});if(r.error){$('plMsg').innerHTML='<p class="bad">'+r.error+'</p>';return}me=r.plumber;localStorage.setItem('jsPlumber',JSON.stringify(me));plShow()}
+function readPhoto(f){return new Promise(res=>{if(!f)return res('');const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.7))};i.src=r.result};r.readAsDataURL(f)})}
+async function plShow(){
+  if(!me)return;$('plLogin').hidden=true;$('plWork').hidden=false;
+  const d=await fetch('/api/tickets').then(r=>r.json());
+  const open=d.tickets.filter(t=>t.status==='open'&&t.source==='villager'),mine=d.tickets.filter(t=>t.plumber_id===me.id&&t.status!=='resolved');
+  let h='<div class="card"><b>Hello '+esc(me.name)+'</b> <a href="#" onclick="me=null;localStorage.removeItem(\'jsPlumber\');location.reload()" style="float:right;color:#67e8f9">Logout</a></div><h3 style="margin:8px 0">Open problems</h3>';
+  h+=open.map(t=>'<div class="card"><b>#'+t.id+'</b> '+esc(t.category)+'<br><small>'+esc(t.village)+' '+esc(t.house_id)+' · '+t.age_h+' h ago<br>'+esc(t.description)+'</small><button class="go" onclick="accept('+t.id+')">Accept this job</button></div>').join('')||'<p class="ok">No open problems.</p>';
+  h+='<h3 style="margin:8px 0">My jobs</h3>';
+  h+=mine.map(t=>'<div class="card"><b>#'+t.id+'</b> '+esc(t.category)+' · '+esc(t.village)+'<br><small>'+esc(t.description)+'</small>'+(t.status==='work_done'?'<p class="warn">Waiting for the villager to confirm.</p>':'<textarea id="n'+t.id+'" rows="2" placeholder="What work did you do?"></textarea><input id="p'+t.id+'" type="file" accept="image/*" capture="environment"><button class="go" onclick="finish('+t.id+')">Post finished work</button>')+'</div>').join('')||'<p>No jobs yet.</p>';
+  $('plWork').innerHTML=h;
+}
+async function accept(id){await post('/api/tickets/'+id+'/accept',{plumber_id:me.id});plShow()}
+async function finish(id){const ph=await readPhoto($('p'+id).files[0]);const r=await post('/api/tickets/'+id+'/work',{plumber_id:me.id,note:$('n'+id).value,photo:ph});if(r.error)alert(r.error);plShow()}
+if(me)plShow();
+</script></body></html>
